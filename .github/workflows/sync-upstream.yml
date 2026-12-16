@@ -26,7 +26,7 @@ jobs:
             echo 'Already up to date.'
             exit 0
           fi
-          git merge --no-edit -X theirs upstream/main || true
+          git merge --no-commit -X theirs upstream/main || true
           git ls-files -u | cut -f2 | sort -u | while IFS= read -r f; do
             if git cat-file -e "upstream/main:$f" 2>/dev/null; then
               git checkout "upstream/main" -- "$f"
@@ -34,8 +34,10 @@ jobs:
               git rm -f -- "$f" || true
             fi
           done
+          git restore --source=HEAD --staged --worktree -- .github/workflows 2>/dev/null || true
+          for f in $(git diff --cached --name-only -- .github/workflows); do
+            git cat-file -e "HEAD:$f" 2>/dev/null || { git rm -f --cached -- "$f" || true; rm -f "$f"; }
+          done
           git add -A
-          git checkout ORIG_HEAD -- .github/workflows 2>/dev/null || true
-          git add -A
-          git commit --no-edit || true
+          git commit -m "Merge upstream main" || true
           git push origin main
